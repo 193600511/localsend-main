@@ -3,17 +3,19 @@ import 'package:localsend_app/util/native/platform_check.dart';
 
 class CustomIconButton extends StatelessWidget {
   final VoidCallback? onPressed;
+  final VoidCallback? onLongPress;
   final Widget child;
 
   const CustomIconButton({
     required this.onPressed,
     required this.child,
+    this.onLongPress,
     super.key,
   });
 
   @override
   Widget build(BuildContext context) {
-    return TextButton(
+    final button = TextButton(
       style: TextButton.styleFrom(
         foregroundColor: Theme.of(context).colorScheme.onSurface,
         iconSize: 24,
@@ -24,6 +26,14 @@ class CustomIconButton extends StatelessWidget {
       ),
       onPressed: onPressed,
       child: child,
+    );
+
+    if (onLongPress == null) {
+      return button;
+    }
+    return GestureDetector(
+      onLongPress: onLongPress,
+      child: button,
     );
   }
 }
