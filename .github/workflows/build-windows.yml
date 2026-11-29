@@ -19,10 +19,14 @@ jobs:
           channel: stable
           cache: true
 
-      - name: Show toolchain versions
+      - name: Toolchain info
+        shell: pwsh
         run: |
           flutter --version
           rustc --version
+          cargo --version
+          $vs = & "C:\Program Files (x86)\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -property installationVersion
+          "VS=$vs"
 
       - name: Enable Windows desktop target
         run: flutter config --enable-windows-desktop
@@ -35,9 +39,20 @@ jobs:
         working-directory: app
         run: flutter analyze --no-fatal-infos
 
-      - name: Build release
+      - name: Build release (verbose)
         working-directory: app
-        run: flutter build windows --release
+        run: flutter build windows --release -v
+
+      - name: Dump native build logs on failure
+        if: failure()
+        shell: pwsh
+        run: |
+          Get-ChildItem -Path app\build\windows -Recurse -Include *.log,*.txt -ErrorAction SilentlyContinue |
+            Select-Object -First 20 |
+            ForEach-Object {
+              "===== $($_.FullName) ====="
+              Get-Content $_.FullName -Tail 60
+            }
 
       - name: Upload app
         uses: actions/upload-artifact@v4
