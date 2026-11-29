@@ -95,6 +95,10 @@ const _receiveViaLinkAutoAccept = 'ls_receive_via_link_auto_accept';
 const _createChecksums = 'ls_create_checksums';
 const _verifyChecksums = 'ls_verify_checksums';
 const _advancedSettingsKey = 'ls_advanced_settings';
+
+// Custom scan ranges (second-modification: cross-subnet discovery)
+const _customScanSubnets = 'ls_custom_scan_subnets';
+const _autoScanAll = 'ls_auto_scan_all';
 const _whatsNewKey = 'ls_whats_new';
 
 final persistenceProvider = Provider<PersistenceService>((ref) {
@@ -454,6 +458,27 @@ class PersistenceService {
 
   Future<void> setAdvancedSettingsEnabled(bool isEnabled) async {
     await _prefs.setBool(_advancedSettingsKey, isEnabled);
+  }
+
+  /// The ranges entered on the custom scan page, one entry each
+  /// (e.g. `10.51.162.*`). Empty when the user never opened that page.
+  List<String> getCustomScanSubnets() {
+    return _prefs.getStringList(_customScanSubnets) ?? const [];
+  }
+
+  Future<void> setCustomScanSubnets(List<String> subnets) async {
+    await _prefs.setStringList(_customScanSubnets, subnets);
+  }
+
+  /// Whether a scan covers every local network, expanded from the netmask.
+  /// On by default: the discovery otherwise only looks at the `/24` of the
+  /// interface address.
+  bool getAutoScanAll() {
+    return _prefs.getBool(_autoScanAll) ?? true;
+  }
+
+  Future<void> setAutoScanAll(bool autoScanAll) async {
+    await _prefs.setBool(_autoScanAll, autoScanAll);
   }
 
   QuickSaveMode getQuickSave() {
