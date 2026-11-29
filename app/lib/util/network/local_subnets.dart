@@ -200,9 +200,9 @@ class LocalSubnets {
     // localized `ipconfig` output. The encoding is forced to UTF-8 so the
     // adapter name survives.
     const script =
-        "[Console]::OutputEncoding=[Text.Encoding]::UTF8; "
-        "Get-NetIPAddress -AddressFamily IPv4 | "
-        "ForEach-Object { \$_.InterfaceAlias + '|' + \$_.IPAddress + '/' + \$_.PrefixLength }";
+        r'[Console]::OutputEncoding=[Text.Encoding]::UTF8; '
+        r'Get-NetIPAddress -AddressFamily IPv4 | '
+        r'ForEach-Object { "$($_.InterfaceAlias)|$($_.IPAddress)/$($_.PrefixLength)" }';
 
     final result = await _run('powershell', ['-NoProfile', '-NonInteractive', '-Command', script]);
     final parsed = _parseAliasedLines(result);
