@@ -74,7 +74,7 @@ final customScanProvider = NotifierProvider<CustomScanService, CustomScanState>(
 /// answers exactly like any other discovery probe. A device on a foreign
 /// subnet therefore shows up in the send tab as soon as the host route from
 /// this machine to that subnet works.
-class CustomScanService extends PureNotifier<CustomScanState> {
+class CustomScanService extends Notifier<CustomScanState> {
   CustomScanService(this._persistence);
 
   final PersistenceService _persistence;
