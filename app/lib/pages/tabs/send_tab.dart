@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:collection/collection.dart';
 import 'package:flutter/material.dart';
 import 'package:localsend_app/config/theme.dart';
@@ -9,6 +11,7 @@ import 'package:localsend_app/pages/tabs/send_tab_vm.dart';
 import 'package:localsend_app/pages/troubleshoot_page.dart';
 import 'package:localsend_app/provider/animation_provider.dart';
 import 'package:localsend_app/provider/file_transfer_provider.dart';
+import 'package:localsend_app/provider/network/custom_scan_provider.dart';
 import 'package:localsend_app/provider/network/nearby_devices_provider.dart';
 import 'package:localsend_app/provider/network/scan_facade.dart';
 import 'package:localsend_app/provider/network/send_provider.dart';
@@ -20,6 +23,7 @@ import 'package:localsend_app/util/native/platform_check.dart';
 import 'package:localsend_app/widget/big_button.dart';
 import 'package:localsend_app/widget/custom_icon_button.dart';
 import 'package:localsend_app/widget/dialogs/add_file_dialog.dart';
+import 'package:localsend_app/widget/dialogs/custom_scan_dialog.dart';
 import 'package:localsend_app/widget/dialogs/send_mode_help_dialog.dart';
 import 'package:localsend_app/widget/file_thumbnail.dart';
 import 'package:localsend_app/widget/list_tile/device_list_tile.dart';
@@ -180,6 +184,7 @@ class SendTab extends StatelessWidget {
                 _ScanButton(
                   ips: vm.localIps,
                 ),
+                const _CustomScanButton(),
                 Tooltip(
                   message: t.sendTab.manualSending,
                   child: CustomIconButton(
@@ -340,20 +345,41 @@ class _ScanButton extends StatelessWidget {
               context.redux(nearbyDevicesProvider).dispatch(ClearFoundDevicesAction());
               await context.global.dispatchAsync(StartSmartScan());
             },
+            onLongPress: () => showCustomScanDialog(context),
             child: Icon(Icons.sync, color: iconColor),
           ),
         ),
       );
     }
 
-    return _CircularPopupButton(
+    return _CircularPopupButton<String>(
       tooltip: t.sendTab.scan,
-      onSelected: (ip) async {
+      onSelected: (value) async {
+        if (value == _customScanEntry) {
+          await showCustomScanDialog(context);
+          return;
+        }
         context.redux(nearbyDevicesProvider).dispatch(ClearFoundDevicesAction());
-        await context.global.dispatchAsync(StartLegacySubnetScan(subnets: [ip]));
+        if (value == _smartScanEntry) {
+          await context.global.dispatchAsync(StartSmartScan());
+          return;
+        }
+        await context.global.dispatchAsync(StartLegacySubnetScan(subnets: [value]));
       },
       itemBuilder: (_) {
         return [
+          PopupMenuItem(
+            value: _smartScanEntry,
+            padding: const EdgeInsets.only(left: 12, right: 8),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(Icons.auto_mode, size: 18, color: iconColor),
+                const SizedBox(width: 10),
+                Text(t.sendTab.scan),
+              ],
+            ),
+          ),
           ...ips.map(
             (ip) => PopupMenuItem(
               value: ip,
@@ -368,6 +394,19 @@ class _ScanButton extends StatelessWidget {
               ),
             ),
           ),
+          const PopupMenuDivider(),
+          const PopupMenuItem(
+            value: _customScanEntry,
+            padding: EdgeInsets.only(left: 12, right: 8),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(Icons.travel_explore, size: 18),
+                SizedBox(width: 10),
+                Text('自定义网段…'),
+              ],
+            ),
+          ),
         ];
       },
       child: RotatingWidget(
@@ -378,6 +417,47 @@ class _ScanButton extends StatelessWidget {
           padding: const EdgeInsets.all(8),
           child: Icon(Icons.sync, color: iconColor),
         ),
+      ),
+    );
+  }
+}
+
+/// Menu entries of the scan button that are not a subnet.
+const String _smartScanEntry = '\u0000smart';
+const String _customScanEntry = '\u0000custom';
+
+/// Re-runs the saved custom ranges in one tap, and shows the progress while
+/// they are being scanned. Hidden until the user saved at least one range;
+/// a long press opens the dialog that edits them.
+class _CustomScanButton extends StatelessWidget {
+  const _CustomScanButton();
+
+  @override
+  Widget build(BuildContext context) {
+    final state = context.ref.watch(customScanProvider);
+    if (state.subnets.isEmpty && !state.scanning) {
+      return const SizedBox.shrink();
+    }
+
+    final service = context.ref.notifier(customScanProvider);
+
+    return Tooltip(
+      message: state.scanning ? '停止扫描自定义网段' : '重新扫描自定义网段（长按编辑）',
+      child: CustomIconButton(
+        onPressed: () {
+          if (state.scanning) {
+            service.cancel();
+          } else {
+            unawaited(service.scan());
+          }
+        },
+        onLongPress: () => showCustomScanDialog(context),
+        child: state.scanning
+            ? SizedBox.square(
+                dimension: 24,
+                child: CircularProgressIndicator(strokeWidth: 2, value: state.total == 0 ? null : state.progress),
+              )
+            : Icon(Icons.travel_explore, color: Theme.of(context).colorScheme.primary),
       ),
     );
   }
